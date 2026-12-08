@@ -7,7 +7,9 @@ import Review from './pages/Review'
 import Login from './pages/Login'
 import DashboardLayout from './components/DashboardLayout'
 import ProtectedRoute from './components/ProtectedRoute'
-import SalesApp from './sales/SalesApp'
+import { quickShipModule, salesModule } from './components/modules'
+import ModuleSwitcher from './pages/ModuleSwitcher'
+import SalesOrders from './sales/orders/SalesOrders'
 import './App.css'
 
 function App() {
@@ -18,14 +20,19 @@ function App() {
         <Route path="/login" element={<Login />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<DashboardLayout />}>
+          <Route path="/modules" element={<ModuleSwitcher />} />
+
+          <Route path="/dashboard" element={<DashboardLayout module={quickShipModule} />}>
             <Route index element={<Navigate to="upload" replace />} />
             <Route path="upload" element={<Upload />} />
             <Route path="review" element={<Review />} />
             <Route path="settings" element={<Settings />} />
           </Route>
 
-          <Route path="/sales" element={<SalesApp />} />
+          <Route path="/sales" element={<DashboardLayout module={salesModule} />}>
+            <Route index element={<Navigate to="orders" replace />} />
+            <Route path="orders" element={<SalesOrders />} />
+          </Route>
         </Route>
 
         {/* Legacy redirects */}

@@ -1,27 +1,8 @@
-import { useEffect, useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { useAuthSession } from '../lib/auth'
 
 const ProtectedRoute = () => {
-  const [loading, setLoading] = useState(true)
-  const [authenticated, setAuthenticated] = useState(false)
-
-  useEffect(() => {
-    // Check current session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setAuthenticated(!!session)
-      setLoading(false)
-    })
-
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthenticated(!!session)
-    })
-
-    return () => subscription.unsubscribe()
-  }, [])
+  const { loading, session } = useAuthSession()
 
   if (loading) {
     return (
@@ -31,7 +12,7 @@ const ProtectedRoute = () => {
     )
   }
 
-  if (!authenticated) {
+  if (!session) {
     return <Navigate to="/login" replace />
   }
 

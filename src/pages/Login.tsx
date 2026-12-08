@@ -2,39 +2,104 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 
+type Mode = 'signIn' | 'requestCode' | 'resetPassword'
+
+const MIN_PASSWORD_LENGTH = 6
+
+const inputClass =
+  'w-full bg-[#1c140d]/60 border border-[#3a2a1d] focus:border-[#d98b4f] focus:ring-4 focus:ring-[#d98b4f]/20 rounded-xl px-4 py-3 text-sm text-[#f6ecdd] placeholder-[#f6ecdd]/40 font-semibold transition-all outline-none'
+const labelClass = 'block text-xs font-bold text-[#f6ecdd]/80 uppercase tracking-wider mb-2'
+const linkClass = 'text-sm font-bold text-[#d98b4f] hover:text-[#f6ecdd] transition-colors'
+
+const subtitles: Record<Mode, string> = {
+  signIn: 'Sign in to your account',
+  requestCode: 'Reset your password',
+  resetPassword: 'Enter the code and choose a new password',
+}
+
+const submitLabels: Record<Mode, string> = {
+  signIn: 'Sign in',
+  requestCode: 'Send code',
+  resetPassword: 'Set new password',
+}
+
 const Login = () => {
   const navigate = useNavigate()
+  const [mode, setMode] = useState<Mode>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  // Set once the code is accepted, so a failed password update can be retried without reusing the code.
+  const [codeVerified, setCodeVerified] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [isSignUp, setIsSignUp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  const handleAuth = async (e: React.FormEvent) => {
+  const switchMode = (next: Mode) => {
+    setMode(next)
+    setError(null)
+    setMessage(null)
+    setCode('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setCodeVerified(false)
+  }
+
+  const sendCode = async () => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email)
+    if (error) throw error
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
     setMessage(null)
 
     try {
-      if (isSignUp) {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-        })
+      if (mode === 'signIn') {
+        const { error } = await supabase.auth.signInWithPassword({ email, password })
         if (error) throw error
-        setMessage('Check your email for the confirmation link!')
+        navigate('/modules')
+      } else if (mode === 'requestCode') {
+        await sendCode()
+        switchMode('resetPassword')
+        setMessage(`If an account exists for ${email}, a code has been sent to it.`)
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        })
+        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+          throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+        }
+        if (newPassword !== confirmPassword) {
+          throw new Error('Passwords do not match.')
+        }
+        if (!codeVerified) {
+          const { error } = await supabase.auth.verifyOtp({ email, token: code.trim(), type: 'recovery' })
+          if (error) throw error
+          setCodeVerified(true)
+        }
+        const { error } = await supabase.auth.updateUser({ password: newPassword })
         if (error) throw error
-        navigate('/dashboard')
+        navigate('/modules')
       }
-    } catch (err: any) {
-      setError(err.message || 'An error occurred during authentication')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResend = async () => {
+    setLoading(true)
+    setError(null)
+    setMessage(null)
+    try {
+      await sendCode()
+      setCodeVerified(false)
+      setMessage('A new code has been sent.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send a new code.')
     } finally {
       setLoading(false)
     }
@@ -50,35 +115,84 @@ const Login = () => {
         <div className="bg-[rgba(58,42,29,0.7)] backdrop-blur-xl border border-[#3a2a1d] p-8 sm:p-10 rounded-[2rem] shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-extrabold text-[#f6ecdd] tracking-tight mb-2">Quicky</h1>
-            <p className="text-sm font-semibold text-[#f6ecdd]/60">
-              {isSignUp ? 'Create a new account' : 'Sign in to your account'}
-            </p>
+            <p className="text-sm font-semibold text-[#f6ecdd]/60">{subtitles[mode]}</p>
           </div>
 
-          <form onSubmit={handleAuth} className="space-y-5 flex flex-col">
+          <form onSubmit={handleSubmit} className="space-y-5 flex flex-col">
             <div>
-              <label className="block text-xs font-bold text-[#f6ecdd]/80 uppercase tracking-wider mb-2">Email address</label>
+              <label className={labelClass}>Email address</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-[#1c140d]/60 border border-[#3a2a1d] focus:border-[#d98b4f] focus:ring-4 focus:ring-[#d98b4f]/20 rounded-xl px-4 py-3 text-sm text-[#f6ecdd] placeholder-[#f6ecdd]/40 font-semibold transition-all outline-none"
+                className={`${inputClass} disabled:opacity-60`}
                 placeholder="you@example.com"
+                disabled={mode === 'resetPassword'}
                 required
               />
             </div>
-            
-            <div>
-              <label className="block text-xs font-bold text-[#f6ecdd]/80 uppercase tracking-wider mb-2">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-[#1c140d]/60 border border-[#3a2a1d] focus:border-[#d98b4f] focus:ring-4 focus:ring-[#d98b4f]/20 rounded-xl px-4 py-3 text-sm text-[#f6ecdd] placeholder-[#f6ecdd]/40 font-semibold transition-all outline-none"
-                placeholder="••••••••"
-                required
-              />
-            </div>
+
+            {mode === 'signIn' && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className={`${labelClass} mb-0`}>Password</label>
+                  <button type="button" onClick={() => switchMode('requestCode')} className="text-xs font-bold text-[#d98b4f] hover:text-[#f6ecdd] transition-colors">
+                    Forgot password?
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={inputClass}
+                  placeholder="••••••••"
+                  required
+                />
+              </div>
+            )}
+
+            {mode === 'resetPassword' && (
+              <>
+                <div>
+                  <label className={labelClass}>Code from email</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    className={`${inputClass} tracking-[0.4em] text-center disabled:opacity-60`}
+                    placeholder="123456"
+                    disabled={codeVerified}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>New password</label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="••••••••"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Confirm new password</label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className={inputClass}
+                    placeholder="••••••••"
+                    required
+                  />
+                </div>
+              </>
+            )}
 
             {error && (
               <div className="p-3 rounded-lg bg-red-900/20 border border-red-900/50">
@@ -95,28 +209,28 @@ const Login = () => {
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 w-full bg-[#f6ecdd] hover:bg-[#d98b4f] text-[#1c140d] shadow-lg shadow-[#f6ecdd]/10 hover:shadow-[#d98b4f]/20 text-sm py-3.5 rounded-xl transition-all font-extrabold active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed border border-transparent flex justify-center items-center h-[52px]"
+              className="btn mt-2 w-full"
             >
               {loading ? (
                 <div className="w-5 h-5 border-2 border-[#1c140d] border-t-transparent rounded-full animate-spin"></div>
               ) : (
-                isSignUp ? 'Sign up' : 'Sign in'
+                submitLabels[mode]
               )}
             </button>
           </form>
 
-          <div className="mt-8 text-center">
-            <button
-              onClick={() => {
-                setIsSignUp(!isSignUp)
-                setError(null)
-                setMessage(null)
-              }}
-              className="text-sm font-bold text-[#d98b4f] hover:text-[#f6ecdd] transition-colors"
-            >
-              {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
-            </button>
-          </div>
+          {mode !== 'signIn' && (
+            <div className="mt-8 flex flex-col items-center gap-3">
+              {mode === 'resetPassword' && !codeVerified && (
+                <button type="button" onClick={handleResend} disabled={loading} className={`${linkClass} disabled:opacity-60`}>
+                  Send a new code
+                </button>
+              )}
+              <button type="button" onClick={() => switchMode('signIn')} className={linkClass}>
+                Back to sign in
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

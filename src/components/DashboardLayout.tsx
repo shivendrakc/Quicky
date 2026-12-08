@@ -1,22 +1,21 @@
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Upload, ListChecks, Settings, Home, LogOut, TrendingUp } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { Home, LogOut, LayoutGrid } from 'lucide-react';
+import { signOut } from '../lib/auth';
+import type { AppModule } from './modules';
 
-export default function DashboardLayout() {
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all ${isActive ? 'bg-[var(--accent-bg)] text-[var(--accent)]' : 'text-[var(--text)]/80 hover:bg-[var(--code-bg)] hover:text-[var(--text-h)]'}`;
+
+export default function DashboardLayout({ module }: { module: AppModule }) {
   const location = useLocation();
   const navigate = useNavigate();
   const currentPath = location.pathname;
 
-  const getPageTitle = () => {
-    if (currentPath === '/dashboard') return 'Dashboard';
-    if (currentPath === '/dashboard/upload') return 'Stock File Upload';
-    if (currentPath === '/dashboard/review') return 'Review Actions';
-    if (currentPath === '/dashboard/settings') return 'Rule Settings';
-    return 'Dashboard';
-  }
+  const pageTitle =
+    module.items.find((item) => item.to === currentPath)?.title ?? module.name;
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut();
     navigate('/login');
   }
 
@@ -25,7 +24,7 @@ export default function DashboardLayout() {
       {/* Sidebar - Desktop */}
       <aside className="hidden md:flex flex-col w-64 border-r border-[var(--border)] bg-[rgba(58,42,29,0.3)] backdrop-blur-md">
         <div className="p-6 border-b border-[var(--border)]">
-          <NavLink to="/" className="flex items-center gap-3 no-underline group">
+          <NavLink to={module.home} className="flex items-center gap-3 no-underline group">
             <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center shadow-lg shadow-[var(--accent)]/20 group-hover:scale-105 transition-transform">
               <Home className="text-[var(--bg)]" size={18} />
             </div>
@@ -34,53 +33,24 @@ export default function DashboardLayout() {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-6 px-4 flex flex-col justify-between">
-          <div className="space-y-8">
-            <div>
-              <div className="text-xs font-bold text-[var(--text)]/50 uppercase tracking-wider mb-3 px-3">Quick Ship Audit</div>
-              <div className="space-y-1">
-                <NavLink 
-                  to="/dashboard/upload" 
-                  className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all ${isActive ? 'bg-[var(--accent-bg)] text-[var(--accent)]' : 'text-[var(--text)]/80 hover:bg-[var(--code-bg)] hover:text-[var(--text-h)]'}`}
-                >
-                  <Upload size={18} />
-                  <span>Upload Stock File</span>
+          <div>
+            <div className="text-xs font-bold text-[var(--text)]/50 uppercase tracking-wider mb-3 px-3">{module.name}</div>
+            <div className="space-y-1">
+              {module.items.map(({ to, label, icon: Icon }) => (
+                <NavLink key={to} to={to} className={navLinkClass}>
+                  <Icon size={18} />
+                  <span>{label}</span>
                 </NavLink>
-                <NavLink 
-                  to="/dashboard/review" 
-                  className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all ${isActive ? 'bg-[var(--accent-bg)] text-[var(--accent)]' : 'text-[var(--text)]/80 hover:bg-[var(--code-bg)] hover:text-[var(--text-h)]'}`}
-                >
-                  <ListChecks size={18} />
-                  <span>Review Actions</span>
-                </NavLink>
-                <NavLink 
-                  to="/dashboard/settings" 
-                  className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all ${isActive ? 'bg-[var(--accent-bg)] text-[var(--accent)]' : 'text-[var(--text)]/80 hover:bg-[var(--code-bg)] hover:text-[var(--text-h)]'}`}
-                >
-                  <Settings size={18} />
-                  <span>Rule Settings</span>
-                </NavLink>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs font-bold text-[var(--text)]/50 uppercase tracking-wider mb-3 px-3">Other modules</div>
-              <div className="space-y-1">
-                <NavLink
-                  to="/sales"
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all text-[var(--text)]/80 hover:bg-[var(--code-bg)] hover:text-[var(--text-h)]"
-                >
-                  <TrendingUp size={18} />
-                  <span>Sales Tracker</span>
-                </NavLink>
-              </div>
+              ))}
             </div>
           </div>
 
-          <div className="mb-4">
-            <button
-               onClick={handleLogout}
-               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-all text-red-400 hover:bg-red-500/10 hover:text-red-300"
-            >
+          <div className="mb-4 space-y-3">
+            <NavLink to="/modules" className={navLinkClass}>
+              <LayoutGrid size={18} />
+              <span>Switch module</span>
+            </NavLink>
+            <button onClick={handleLogout} className="btn w-full gap-3">
               <LogOut size={18} />
               <span>Log out</span>
             </button>
@@ -92,20 +62,25 @@ export default function DashboardLayout() {
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[var(--bg)] selection:bg-[var(--accent)]/30">
         {/* Top Header Mobile */}
         <header className="md:hidden flex items-center justify-between p-4 border-b border-[var(--border)] bg-[var(--bg)]/80 backdrop-blur-md z-10">
-           <NavLink to="/" className="font-bold text-lg tracking-tight text-[var(--text-h)] flex items-center gap-2">
+           <NavLink to={module.home} className="font-bold text-lg tracking-tight text-[var(--text-h)] flex items-center gap-2">
             <div className="w-6 h-6 rounded bg-[var(--accent)] flex items-center justify-center">
               <Home className="text-[var(--bg)]" size={12} />
             </div>
             Quicky
           </NavLink>
-          <button onClick={handleLogout} className="text-red-400 hover:text-red-300">
-            <LogOut size={20} />
-          </button>
+          <div className="flex items-center gap-4">
+            <NavLink to="/modules" className="text-[var(--text-h)]" aria-label="Switch module">
+              <LayoutGrid size={20} />
+            </NavLink>
+            <button onClick={handleLogout} className="btn" aria-label="Log out">
+              <LogOut size={20} />
+            </button>
+          </div>
         </header>
 
         {/* Top Header Desktop (Subtle) */}
         <header className="hidden md:flex h-16 items-center px-8 border-b border-[var(--border)]/50 shrink-0">
-          <h2 className="text-lg font-bold text-[var(--text-h)]">{getPageTitle()}</h2>
+          <h2 className="text-lg font-bold text-[var(--text-h)]">{pageTitle}</h2>
         </header>
         
         {/* Scrollable Content Area */}

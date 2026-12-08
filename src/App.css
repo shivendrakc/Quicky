@@ -1,5 +1,53 @@
-@import url('https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Rubik+Dirt&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@700&family=Pinyon+Script&family=Rubik+Dirt&display=swap');
 @import "tailwindcss";
+
+/* Shared button. Values come from the --btn-* tokens in index.css. */
+@layer components {
+  .btn {
+    align-items: center;
+    background: var(--btn-bg);
+    border: var(--btn-border);
+    box-shadow: var(--btn-shadow);
+    box-sizing: border-box;
+    color: var(--btn-color);
+    display: inline-flex;
+    font-family: var(--btn-font);
+    font-size: var(--btn-font-size);
+    font-weight: var(--btn-font-weight);
+    height: var(--btn-height);
+    justify-content: center;
+    line-height: var(--btn-line-height);
+    overflow-wrap: break-word;
+    padding: var(--btn-padding);
+    text-decoration: none;
+    width: auto;
+    border-radius: var(--btn-radius);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: filter 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+
+  .btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+    box-shadow: var(--btn-shadow-hover);
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:focus-visible {
+    outline: 2px solid var(--text-h);
+    outline-offset: 2px;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
 
 .landing-page {
   position: relative;
@@ -32,25 +80,6 @@
   font-style: normal;
   font-size: 29px;
   color: #e8c9a0;
-}
-
-.landing-login-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px;
-  border-radius: 999px;
-  border: 1px solid rgba(232, 201, 160, 0.5);
-  color: #f3e6d3;
-  font-weight: 600;
-  font-size: 14px;
-  text-decoration: none;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.landing-login-btn:hover {
-  background-color: rgba(216, 139, 79, 0.15);
-  border-color: #d98b4f;
 }
 
 .landing-hero {

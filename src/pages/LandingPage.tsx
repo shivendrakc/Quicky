@@ -1,13 +1,19 @@
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
+import { useAuthSession } from '../lib/auth'
 import '../App.css'
 
 function LandingPage() {
+  const { session } = useAuthSession()
+
+  // Already signed in: go straight to the app instead of showing the Login button.
+  if (session) return <Navigate to="/modules" replace />
+
   return (
     <div className="landing-page">
       <nav className="landing-nav">
         <span className="landing-brand">Quicky</span>
-        <Link to="/login" className="landing-login-btn">
+        <Link to="/login" className="btn gap-2">
           <LogIn size={16} />
           Login
         </Link>

@@ -87,7 +87,7 @@ const Settings = () => {
                         />
                         <button
                             onClick={addKeyword}
-                            className="bg-[#f6ecdd] hover:bg-[#d98b4f] text-[#1c140d] shadow-md shadow-[#f6ecdd]/30 text-sm px-6 py-2.5 rounded-2xl transition-all font-bold active:scale-95 border border-transparent"
+                            className="btn"
                         >
                             Add
                         </button>
@@ -96,7 +96,7 @@ const Settings = () => {
 
                 <button
                     onClick={handleSave}
-                    className="w-full bg-[#f6ecdd] hover:bg-[#d98b4f] text-[#1c140d] py-4 rounded-2xl text-[15px] font-extrabold shadow-lg shadow-[#f6ecdd]/30 transition-all hover:-translate-y-1 active:scale-[0.98] border border-transparent"
+                    className="btn w-full"
                 >
                     Save settings
                 </button>

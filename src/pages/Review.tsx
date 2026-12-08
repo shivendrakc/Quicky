@@ -230,7 +230,7 @@ const Review = () => {
                             <button
                                 onClick={handleSetAsBaseForNextTime}
                                 disabled={savingBase}
-                                className="bg-[#d98b4f]/10 hover:bg-[#d98b4f]/20 text-[#d98b4f] border border-[#d98b4f]/30 shadow-sm text-sm px-4 py-2.5 rounded-2xl transition-all font-bold active:scale-95 disabled:opacity-50 flex items-center gap-2"
+                                className="btn gap-2"
                             >
                                 {savingBase ? (
                                     <>
@@ -244,7 +244,7 @@ const Review = () => {
                         )}
                         <button
                             onClick={handleExport}
-                            className="bg-[#f6ecdd] hover:bg-[#d98b4f] text-[#1c140d] shadow-md shadow-[#f6ecdd]/30 text-sm px-6 py-2.5 rounded-2xl transition-all font-bold active:scale-95 border border-transparent"
+                            className="btn"
                         >
                             Export CSV
                         </button>

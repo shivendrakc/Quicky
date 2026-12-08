@@ -240,7 +240,7 @@ const Upload = () => {
                         <>
                             <div className="text-3xl mb-3 opacity-80" style={{ animation: dragActive ? 'pulse 2s infinite' : 'float 3s ease-in-out infinite' }}>📂</div>
                             <p className="text-xs font-bold text-[#f6ecdd]/70 mb-4 px-2">Drag and drop, or browse</p>
-                            <label className="bg-[#3a2a1d] hover:bg-[#d98b4f] hover:text-[#1c140d] text-[#f6ecdd] text-xs px-5 py-2.5 rounded-lg font-bold transition-all cursor-pointer shadow-sm active:scale-95">
+                            <label className="btn">
                                 Browse file
                                 <input
                                     type="file"
@@ -283,7 +283,7 @@ const Upload = () => {
                     <button
                         onClick={() => navigate('/dashboard/review')}
                         disabled={!newFileName && !baseFileName}
-                        className="bg-[#f6ecdd] hover:bg-[#d98b4f] text-[#1c140d] shadow-lg shadow-[#f6ecdd]/10 text-sm px-8 py-3.5 rounded-2xl transition-all font-extrabold active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border border-transparent flex items-center gap-2 group"
+                        className="btn gap-2 group"
                     >
                         Process and compare
                         <span className="group-hover:translate-x-1 transition-transform">→</span>
