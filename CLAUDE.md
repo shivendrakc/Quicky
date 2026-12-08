@@ -172,6 +172,7 @@ Update this section after every change or decision: add a dated line, then refre
 - 2026-10-18: Progress log restored. Build process and end goal restated for user confirmation.
 - 2026-12-09: Forgot password fixed. The live Supabase "Reset Password" email template now sends the code (`{{ .Token }}`) instead of a magic link, matching the code entry flow in `src/pages/Login.tsx`. Dashboard change only, no code change. User confirmed it works.
 - 2026-12-09: Started work on the Sales Orders page and Log Sale form (sections 5 to 7).
+- 2026-12-09: Live database checked (read-only probe). Migration `20260914210346` is applied: `stores`, `orders`, `monthly_targets`, `shift_weight_settings`, `staff_shifts`, `staff_loading`, `staff_monthly_target_snapshots` exist. Live `orders` uses the old columns (`dining`, `upholstery`, `guardsman_category`, `del_type`, `checked_at`, etc.) and has no `wholesale`, `sofa`, or `audited_at`. Row counts unknown (RLS hides rows from the anon key).
 
 ### Next step
 
@@ -182,6 +183,6 @@ Update this section after every change or decision: add a dated line, then refre
 ### Known issues
 
 - Old Sales Tracker code under `src/sales/` (entry, tracker, review, `SalesApp.tsx`, `api.ts`, `types.ts`) is not routed or used. To be reviewed and removed or reused once the new pages exist.
-- Migration `20260914210346_rebuild_sales_tracker_schema.sql` creates tables beyond current scope (targets, shifts, loading, snapshots). Its applied state in the live database is unknown.
+- Migration `20260914210346_rebuild_sales_tracker_schema.sql` is applied to the live database and created tables beyond current scope (targets, shifts, loading, snapshots). Its `orders` table does not match section 8.
 - Shell work is uncommitted, and the diff touches QuickShip pages and the shared layout. User to confirm before committing.
 - Production bundle is over 500 kB (Vite warning only).
