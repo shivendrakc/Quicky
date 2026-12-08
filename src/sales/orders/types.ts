@@ -1,0 +1,46 @@
+// One row of the orders table (supabase/migrations/20261209000000 to 20261209020000).
+export type DeliveryType = 'metro' | 'service_area' | 'out_of_metro' | 'pick_up'
+
+export type Order = {
+  id: number
+  store_id: number
+  sale_date: string
+  logged_at: string
+  consultant_id: number
+  order_no: string
+  casegoods: boolean
+  dining_table: boolean
+  sofa: boolean
+  sofa_mto: boolean
+  guardsman_dining_table: boolean
+  guardsman_sofa: boolean
+  delivery_type: DeliveryType | null
+  delivery_date: string | null
+  delivery_date_checked: boolean
+  total_value: number
+  deposit: number
+  // Blank only on older sales that had no name recorded.
+  entered_by_id: number | null
+  notes: string | null
+  audited_at: string | null
+  audited_by_id: number | null
+  updated_at: string
+}
+
+// The fields the Log Sale form writes. The database sets logged_at and updated_at,
+// and audit fields are only written by the Audited action.
+export type OrderInput = Omit<Order, 'id' | 'store_id' | 'logged_at' | 'audited_at' | 'audited_by_id' | 'updated_at'>
+
+export const deliveryTypeLabels: Record<DeliveryType, string> = {
+  metro: 'Metro',
+  service_area: 'Service area',
+  out_of_metro: 'Out of metro',
+  pick_up: 'Pick up',
+}
+
+// For Out of metro the date recorded is the dispatch date; for Pick up it is the pick up date.
+export function deliveryDateLabel(type: DeliveryType | '' | null): string {
+  if (type === 'out_of_metro') return 'Dispatch date'
+  if (type === 'pick_up') return 'Pick up date'
+  return 'Delivery date'
+}

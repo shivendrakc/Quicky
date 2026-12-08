@@ -1,0 +1,45 @@
+import { supabase } from '../../lib/supabase'
+import { getStoreId } from '../store'
+import type { Order, OrderInput } from './types'
+
+export async function listOrders(): Promise<Order[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .order('sale_date', { ascending: false })
+    .order('logged_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+export async function createOrder(input: OrderInput): Promise<Order> {
+  const { data, error } = await supabase
+    .from('orders')
+    .insert({ ...input, store_id: await getStoreId() })
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function updateOrder(id: number, input: OrderInput): Promise<Order> {
+  const { data, error } = await supabase.from('orders').update(input).eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+
+export async function auditOrder(id: number, auditedById: number): Promise<Order> {
+  const { data, error } = await supabase
+    .from('orders')
+    .update({ audited_at: new Date().toISOString(), audited_by_id: auditedById })
+    .eq('id', id)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function deleteOrder(id: number): Promise<void> {
+  const { error } = await supabase.from('orders').delete().eq('id', id)
+  if (error) throw error
+}

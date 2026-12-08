@@ -1,4 +1,4 @@
-import { Upload, ListChecks, Settings, ClipboardList, Truck, TrendingUp, type LucideIcon } from 'lucide-react';
+import { Upload, ListChecks, Settings, ClipboardList, Truck, TrendingUp, Users, type LucideIcon } from 'lucide-react';
 
 export type NavItem = { to: string; label: string; title: string; icon: LucideIcon };
 
@@ -27,7 +27,10 @@ export const salesModule: AppModule = {
   description: 'Log sales and keep track of orders.',
   icon: TrendingUp,
   home: '/sales',
-  items: [{ to: '/sales/orders', label: 'Sales Orders', title: 'Sales Orders', icon: ClipboardList }],
+  items: [
+    { to: '/sales/orders', label: 'Sales Orders', title: 'Sales Orders', icon: ClipboardList },
+    { to: '/sales/consultants', label: 'Consultants', title: 'Consultants', icon: Users },
+  ],
 };
 
 export const modules: AppModule[] = [quickShipModule, salesModule];

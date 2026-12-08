@@ -10,6 +10,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import { quickShipModule, salesModule } from './components/modules'
 import ModuleSwitcher from './pages/ModuleSwitcher'
 import SalesOrders from './sales/orders/SalesOrders'
+import Consultants from './sales/consultants/Consultants'
 import './App.css'
 
 function App() {
@@ -32,6 +33,7 @@ function App() {
           <Route path="/sales" element={<DashboardLayout module={salesModule} />}>
             <Route index element={<Navigate to="orders" replace />} />
             <Route path="orders" element={<SalesOrders />} />
+            <Route path="consultants" element={<Consultants />} />
           </Route>
         </Route>
 
