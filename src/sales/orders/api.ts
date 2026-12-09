@@ -12,6 +12,37 @@ export async function listOrders(): Promise<Order[]> {
   return data
 }
 
+// Every sale with a sale date between from and to (inclusive, YYYY-MM-DD). Fetched in pages,
+// because a single request returns at most 1000 rows.
+export async function listOrdersBetween(from: string, to: string): Promise<Order[]> {
+  const pageSize = 1000
+  const all: Order[] = []
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .gte('sale_date', from)
+      .lte('sale_date', to)
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+    if (error) throw error
+    all.push(...data)
+    if (data.length < pageSize) return all
+  }
+}
+
+// One consultant's sales with a sale date between from and to (inclusive, YYYY-MM-DD).
+export async function listConsultantOrders(consultantId: number, from: string, to: string): Promise<Order[]> {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('consultant_id', consultantId)
+    .gte('sale_date', from)
+    .lte('sale_date', to)
+  if (error) throw error
+  return data
+}
+
 export async function createOrder(input: OrderInput): Promise<Order> {
   const { data, error } = await supabase
     .from('orders')

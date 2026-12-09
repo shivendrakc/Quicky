@@ -50,7 +50,7 @@ export function AuditDialog({
           <span className={labelClass}>Audited by *</span>
           <ConsultantSelect consultants={consultants} value={auditedById} onChange={setAuditedById} />
         </label>
-        {error && <p className={errorClass}>{error}</p>}
+        {error && <div className={errorClass}>{error}</div>}
         <div className="flex justify-end gap-3">
           <button type="button" onClick={onClose} className={cancelClass}>
             Cancel
@@ -82,10 +82,10 @@ export function DeleteDialog({ order, onDeleted, onClose }: { order: Order; onDe
 
   return (
     <Modal title={`Delete sale ${order.order_no}?`} onClose={onClose}>
-      <p className="text-sm text-[var(--text)]/80 mb-4">
+      <div className="text-sm text-[var(--text)]/80 mb-4">
         This sale will be removed permanently. This cannot be undone.
-      </p>
-      {error && <p className={`${errorClass} mb-4`}>{error}</p>}
+      </div>
+      {error && <div className={`${errorClass} mb-4`}>{error}</div>}
       <div className="flex justify-end gap-3">
         <button type="button" onClick={onClose} className={cancelClass}>
           Cancel

@@ -12,7 +12,7 @@ export default function DashboardLayout({ module }: { module: AppModule }) {
   const currentPath = location.pathname;
 
   const pageTitle =
-    module.items.find((item) => item.to === currentPath)?.title ?? module.name;
+    module.items.find((item) => currentPath.startsWith(item.to))?.title ?? module.name;
 
   const handleLogout = async () => {
     await signOut();

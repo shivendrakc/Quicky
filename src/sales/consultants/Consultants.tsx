@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { Modal, errorClass, inputClass, labelClass, smallButtonClass } from '../ui'
 import { addConsultant, consultantErrorMessage, deleteConsultant, listConsultants, renameConsultant, type Consultant } from './api'
@@ -84,7 +85,7 @@ export default function Consultants() {
             {adding ? 'Adding...' : 'Add'}
           </button>
         </div>
-        {addError && <p className={errorClass}>{addError}</p>}
+        {addError && <div className={errorClass}>{addError}</div>}
       </form>
 
       {loading ? (
@@ -114,12 +115,17 @@ export default function Consultants() {
                       Cancel
                     </button>
                   </div>
-                  {renaming.error && <p className={errorClass}>{renaming.error}</p>}
+                  {renaming.error && <div className={errorClass}>{renaming.error}</div>}
                 </form>
               ) : (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="font-semibold text-[var(--text-h)]">{c.name}</span>
+                  <Link to={`/sales/consultants/${c.id}`} className="font-semibold text-[var(--text-h)] hover:text-[var(--accent)]">
+                    {c.name}
+                  </Link>
                   <div className="flex gap-2">
+                    <Link to={`/sales/consultants/${c.id}`} className={smallButtonClass}>
+                      View
+                    </Link>
                     <button
                       className={smallButtonClass}
                       onClick={() => setRenaming({ id: c.id, name: c.name, error: null, saving: false })}
@@ -177,10 +183,10 @@ function DeleteConsultantDialog({
 
   return (
     <Modal title={`Delete ${consultant.name}?`} onClose={onClose}>
-      <p className="text-sm text-[var(--text)]/80 mb-4">
+      <div className="text-sm text-[var(--text)]/80 mb-4">
         {consultant.name} will be removed from the list permanently. Consultants linked to any sale cannot be deleted.
-      </p>
-      {error && <p className={`${errorClass} mb-4`}>{error}</p>}
+      </div>
+      {error && <div className={`${errorClass} mb-4`}>{error}</div>}
       <div className="flex justify-end gap-3">
         <button type="button" onClick={onClose} className="px-4 text-sm font-semibold text-[var(--text)]/80 hover:text-[var(--text-h)] cursor-pointer">
           Cancel

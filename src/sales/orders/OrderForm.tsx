@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { Consultant } from '../consultants/api'
 import ConsultantSelect from '../consultants/ConsultantSelect'
 import { createOrder, updateOrder } from './api'
-import { formatDateTime, todayIso } from './format'
+import { formatDateTime, parseMoney, todayIso } from './format'
 import { deliveryDateLabel, deliveryTypeLabels, type DeliveryType, type Order, type OrderInput } from './types'
 import { Modal, Toggle, YesNo, errorClass, inputClass, labelClass } from '../ui'
 
@@ -56,12 +56,6 @@ function toFormState(order?: Order): FormState {
     entered_by_id: order?.entered_by_id ? String(order.entered_by_id) : '',
     notes: order?.notes ?? '',
   }
-}
-
-// Accepts "1234", "1,234.5" or "$1234.50". Returns NaN for anything else.
-function parseMoney(text: string): number {
-  const cleaned = text.replace(/[$,\s]/g, '')
-  return /^\d+(\.\d{1,2})?$/.test(cleaned) ? Number(cleaned) : NaN
 }
 
 function validate(form: FormState): Errors {
@@ -356,7 +350,7 @@ export default function OrderForm({
           <textarea className={`${inputClass} min-h-20`} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
         </Field>
 
-        {saveError && <p className={errorClass}>{saveError}</p>}
+        {saveError && <div className={errorClass}>{saveError}</div>}
 
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className="px-4 text-sm font-semibold text-[var(--text)]/80 hover:text-[var(--text-h)] cursor-pointer">

@@ -15,6 +15,12 @@ export async function listConsultants(): Promise<Consultant[]> {
   return data
 }
 
+export async function getConsultant(id: number): Promise<Consultant> {
+  const { data, error } = await supabase.from('consultants').select('*').eq('id', id).single()
+  if (error) throw error
+  return data
+}
+
 export async function addConsultant(name: string): Promise<Consultant> {
   const { data, error } = await supabase
     .from('consultants')

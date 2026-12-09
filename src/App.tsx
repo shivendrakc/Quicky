@@ -11,6 +11,9 @@ import { quickShipModule, salesModule } from './components/modules'
 import ModuleSwitcher from './pages/ModuleSwitcher'
 import SalesOrders from './sales/orders/SalesOrders'
 import Consultants from './sales/consultants/Consultants'
+import ConsultantProfile from './sales/consultants/ConsultantProfile'
+import StoreAchievement from './sales/achievement/StoreAchievement'
+import TargetsCommission from './sales/targets/TargetsCommission'
 import './App.css'
 
 function App() {
@@ -34,6 +37,9 @@ function App() {
             <Route index element={<Navigate to="orders" replace />} />
             <Route path="orders" element={<SalesOrders />} />
             <Route path="consultants" element={<Consultants />} />
+            <Route path="consultants/:id" element={<ConsultantProfile />} />
+            <Route path="store" element={<StoreAchievement />} />
+            <Route path="targets" element={<TargetsCommission />} />
           </Route>
         </Route>
 
