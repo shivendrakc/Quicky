@@ -28,6 +28,16 @@ export function useNow(): number {
   return now
 }
 
+// A payment link sale is watched until someone confirms the payment arrived: "awaiting" for the
+// first 24 hours after it is logged, then "overdue". "none" for every other sale.
+export type PaymentStatus = 'none' | 'received' | 'awaiting' | 'overdue'
+
+export function paymentStatus(order: Order, now: number): PaymentStatus {
+  if (order.payment_method !== 'payment_link') return 'none'
+  if (order.payment_received_at) return 'received'
+  return hoursSinceLogged(order, now) >= 24 ? 'overdue' : 'awaiting'
+}
+
 // An MTO sofa can be logged before the deposit arrives (the payment link lasts 24 hours),
 // but stays flagged until a deposit is recorded.
 export function mtoDepositMissing(order: Order): boolean {

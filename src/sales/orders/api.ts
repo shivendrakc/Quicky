@@ -70,6 +70,17 @@ export async function auditOrder(id: number, auditedById: number): Promise<Order
   return data
 }
 
+export async function confirmPayment(id: number, receivedById: number): Promise<Order> {
+  const { data, error } = await supabase
+    .from('orders')
+    .update({ payment_received_at: new Date().toISOString(), payment_received_by_id: receivedById })
+    .eq('id', id)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
 export async function deleteOrder(id: number): Promise<void> {
   const { error } = await supabase.from('orders').delete().eq('id', id)
   if (error) throw error

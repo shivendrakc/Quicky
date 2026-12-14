@@ -1,22 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CircleAlert, CircleCheck, Plus } from 'lucide-react'
-import { listConsultants, type Consultant } from '../consultants/api'
+import { CircleAlert, CircleCheck, ExternalLink, Plus } from 'lucide-react'
+import { consultantLabel, leftSuffix, listConsultants, type Consultant } from '../consultants/api'
 import { listOrders } from './api'
-import { auditStatus, hoursSinceLogged, mtoDepositMissing, useNow, type AuditStatus } from './auditStatus'
+import { auditStatus, hoursSinceLogged, mtoDepositMissing, paymentStatus, useNow, type AuditStatus } from './auditStatus'
 import { formatDate, formatDateTime, formatMoney } from './format'
-import { AuditDialog, DeleteDialog } from './OrderDialogs'
+import { AuditDialog, DeleteDialog, PaymentDialog } from './OrderDialogs'
 import OrderForm from './OrderForm'
-import { deliveryDateLabel, deliveryTypeLabels, type Order } from './types'
+import { deliveryDateLabel, deliveryTypeLabels, paymentMethodLabels, type Channel, type Order } from './types'
 import { inputClass, labelClass, smallButtonClass } from '../ui'
 
 // Sales Orders page (CLAUDE.md sections 6 and 7).
 
-type StatusFilter = 'all' | 'needs-audit' | 'yellow' | 'red' | 'audited' | 'mto-deposit'
+type StatusFilter = 'all' | 'needs-audit' | 'yellow' | 'red' | 'audited' | 'mto-deposit' | 'payment-unpaid' | 'payment-overdue'
 
 type Dialog =
   | { kind: 'add' }
   | { kind: 'edit'; order: Order }
   | { kind: 'audit'; order: Order }
+  | { kind: 'payment'; order: Order }
   | { kind: 'delete'; order: Order }
   | null
 
@@ -37,10 +38,13 @@ function newestFirst(a: Order, b: Order): number {
   return b.sale_date.localeCompare(a.sale_date) || Date.parse(b.logged_at) - Date.parse(a.logged_at)
 }
 
-function matchesStatus(order: Order, status: AuditStatus, filter: StatusFilter): boolean {
+function matchesStatus(order: Order, now: number, filter: StatusFilter): boolean {
+  const status = auditStatus(order, now)
   if (filter === 'all') return true
   if (filter === 'needs-audit') return status !== 'audited'
   if (filter === 'mto-deposit') return mtoDepositMissing(order)
+  if (filter === 'payment-unpaid') return ['awaiting', 'overdue'].includes(paymentStatus(order, now))
+  if (filter === 'payment-overdue') return paymentStatus(order, now) === 'overdue'
   return status === filter
 }
 
@@ -77,6 +81,7 @@ export default function SalesOrders() {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
+  const [channel, setChannel] = useState<Channel | ''>('')
 
   useEffect(() => {
     Promise.all([listOrders(), listConsultants()])
@@ -95,11 +100,12 @@ export default function SalesOrders() {
   }, [consultants])
 
   const counts = useMemo(() => {
-    const result = { yellow: 0, red: 0, mtoDeposit: 0 }
+    const result = { yellow: 0, red: 0, mtoDeposit: 0, paymentOverdue: 0 }
     for (const order of orders) {
       const s = auditStatus(order, now)
       if (s === 'yellow' || s === 'red') result[s] += 1
       if (mtoDepositMissing(order)) result.mtoDeposit += 1
+      if (paymentStatus(order, now) === 'overdue') result.paymentOverdue += 1
     }
     return result
   }, [orders, now])
@@ -109,20 +115,22 @@ export default function SalesOrders() {
     return orders
       .filter((o) => {
         if (consultant && String(o.consultant_id) !== consultant) return false
+        if (channel && o.channel !== channel) return false
         if (fromDate && o.sale_date < fromDate) return false
         if (toDate && o.sale_date > toDate) return false
-        if (!matchesStatus(o, auditStatus(o, now), status)) return false
+        if (!matchesStatus(o, now, status)) return false
         if (!term) return true
         return [o.order_no, nameOf(o.consultant_id), nameOf(o.entered_by_id), o.notes ?? ''].some((v) => v.toLowerCase().includes(term))
       })
       .sort(newestFirst)
-  }, [orders, search, consultant, fromDate, toDate, status, now, nameOf])
+  }, [orders, search, consultant, channel, fromDate, toDate, status, now, nameOf])
 
-  const filtersActive = search || consultant || fromDate || toDate || status !== 'all'
+  const filtersActive = search || consultant || channel || fromDate || toDate || status !== 'all'
 
   const clearFilters = () => {
     setSearch('')
     setConsultant('')
+    setChannel('')
     setFromDate('')
     setToDate('')
     setStatus('all')
@@ -150,6 +158,9 @@ export default function SalesOrders() {
           {counts.mtoDeposit > 0 && (
             <span className="ml-3 rounded px-2 py-0.5 bg-orange-400/20 text-orange-300">{counts.mtoDeposit} MTO deposit missing</span>
           )}
+          {counts.paymentOverdue > 0 && (
+            <span className="ml-3 rounded px-2 py-0.5 bg-red-500/20 text-red-300">{counts.paymentOverdue} payment link unpaid (24h+)</span>
+          )}
         </div>
         <button className="btn gap-2" onClick={() => setDialog({ kind: 'add' })}>
           <Plus size={18} />
@@ -157,7 +168,7 @@ export default function SalesOrders() {
         </button>
       </div>
 
-      <div className="grid gap-3 mb-5 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 mb-5 sm:grid-cols-2 lg:grid-cols-6">
         <label className="block">
           <span className={labelClass}>Search</span>
           <input className={inputClass} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Order no, name, notes" />
@@ -168,9 +179,18 @@ export default function SalesOrders() {
             <option value="">All consultants</option>
             {consultants.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {consultantLabel(c)}
+                {leftSuffix(c)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className={labelClass}>Channel</span>
+          <select className={inputClass} value={channel} onChange={(e) => setChannel(e.target.value as Channel | '')}>
+            <option value="">Store and online</option>
+            <option value="store">Store</option>
+            <option value="online">Online</option>
           </select>
         </label>
         <label className="block">
@@ -190,6 +210,8 @@ export default function SalesOrders() {
             <option value="red">Overdue (48h+)</option>
             <option value="audited">Audited</option>
             <option value="mto-deposit">MTO deposit missing</option>
+            <option value="payment-unpaid">Payment link not yet paid</option>
+            <option value="payment-overdue">Payment link unpaid (24h+)</option>
           </select>
         </label>
       </div>
@@ -219,6 +241,7 @@ export default function SalesOrders() {
                 <th className={thClass}>Audit</th>
                 <th className={thClass}>Sale date</th>
                 <th className={thClass}>Order no</th>
+                <th className={thClass}>Channel</th>
                 <th className={thClass}>Consultant</th>
                 <th className={thClass}>Category</th>
                 <th className={thClass}>Guardsman</th>
@@ -226,6 +249,7 @@ export default function SalesOrders() {
                 <th className={thClass}>Delivery date</th>
                 <th className={`${thClass} text-right`}>Total</th>
                 <th className={`${thClass} text-right`}>Deposit</th>
+                <th className={thClass}>Payment</th>
                 <th className={thClass}>Entered by</th>
                 <th className={thClass}>Logged</th>
                 <th className={thClass}>Notes</th>
@@ -258,6 +282,13 @@ export default function SalesOrders() {
                     </td>
                     <td className={tdClass}>{formatDate(order.sale_date)}</td>
                     <td className={`${tdClass} font-semibold text-[var(--text-h)]`}>{order.order_no}</td>
+                    <td className={tdClass}>
+                      {order.channel === 'online' ? (
+                        <span className={`${badgeClass} bg-sky-500/20 text-sky-300`}>Online</span>
+                      ) : (
+                        'Store'
+                      )}
+                    </td>
                     <td className={tdClass}>{nameOf(order.consultant_id)}</td>
                     <td className={tdClass}>
                       <div>{categories(order)}</div>
@@ -303,6 +334,9 @@ export default function SalesOrders() {
                         <span className={`${badgeClass} mt-1 bg-orange-400/20 text-orange-300`}>MTO deposit missing</span>
                       )}
                     </td>
+                    <td className={tdClass}>
+                      <PaymentCell order={order} now={now} receivedBy={nameOf} onReceived={() => setDialog({ kind: 'payment', order })} />
+                    </td>
                     <td className={tdClass}>{nameOf(order.entered_by_id)}</td>
                     <td className={tdClass}>{formatDateTime(order.logged_at)}</td>
                     <td className="px-3 py-2 align-top max-w-xs truncate" title={order.notes ?? undefined}>
@@ -331,9 +365,63 @@ export default function SalesOrders() {
         <OrderForm order={dialog.order} consultants={consultants} onSaved={replaceOrder} onClose={closeDialog} />
       )}
       {dialog?.kind === 'audit' && (
-        <AuditDialog order={dialog.order} consultants={consultants} onAudited={replaceOrder} onClose={closeDialog} />
+        <AuditDialog order={dialog.order} consultants={consultants} onSaved={replaceOrder} onClose={closeDialog} />
+      )}
+      {dialog?.kind === 'payment' && (
+        <PaymentDialog order={dialog.order} consultants={consultants} onSaved={replaceOrder} onClose={closeDialog} />
       )}
       {dialog?.kind === 'delete' && <DeleteDialog order={dialog.order} onDeleted={removeOrder} onClose={closeDialog} />}
+    </div>
+  )
+}
+
+// Payment method, the link if there is one, and for a payment link sale whether it has been paid.
+function PaymentCell({
+  order,
+  now,
+  receivedBy,
+  onReceived,
+}: {
+  order: Order
+  now: number
+  receivedBy: (id: number | null) => string
+  onReceived: () => void
+}) {
+  if (!order.payment_method) return <span className="text-[var(--text)]/50">Not set</span>
+  const status = paymentStatus(order, now)
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div>{order.payment_method === 'other' ? order.payment_other : paymentMethodLabels[order.payment_method]}</div>
+      {order.payment_link && (
+        <a
+          href={order.payment_link}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-1 text-xs font-semibold text-[var(--accent)]"
+          title={order.payment_link}
+        >
+          <ExternalLink size={12} /> Open link
+        </a>
+      )}
+      {status === 'received' && (
+        <div
+          className="flex items-center gap-1 text-xs font-semibold text-emerald-400"
+          title={order.payment_received_at ? formatDateTime(order.payment_received_at) : undefined}
+        >
+          <CircleCheck size={13} /> Paid, checked by {receivedBy(order.payment_received_by_id)}
+        </div>
+      )}
+      {(status === 'awaiting' || status === 'overdue') && (
+        <>
+          <span className={`${badgeClass} ${status === 'overdue' ? 'bg-red-500/20 text-red-300' : 'bg-orange-400/20 text-orange-300'}`}>
+            {status === 'overdue' ? 'Unpaid 24h+' : 'Awaiting payment'}
+          </span>
+          <button className={smallButtonClass} onClick={onReceived}>
+            <CircleCheck size={14} />
+            Payment received
+          </button>
+        </>
+      )}
     </div>
   )
 }

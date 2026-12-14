@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
-import { addMonths, currentMonth, longMonthLabel, monthEnd, monthStart, monthsEnding } from '../months'
+import { addMonths, currentMonth, financialYearLabel, financialYearMonths, financialYearOf, longMonthLabel, monthEnd, monthStart, monthsEnding } from '../months'
 import { listConsultantOrders } from '../orders/api'
-import { formatMoney } from '../orders/format'
+import { formatDate, formatMoney } from '../orders/format'
 import type { Order } from '../orders/types'
 import { salesStats } from '../stats'
 import StatTiles from '../StatTiles'
@@ -13,9 +13,11 @@ import { getConsultant, type Consultant } from './api'
 import MonthlyChart, { type MonthPoint } from '../MonthlyChart'
 import { loadTargetInputs } from '../targets/api'
 import { monthlyTarget, type TargetInputs } from '../targets/calc'
+import { afterOpening, consultantOpening, listOpeningBalances, type Opening } from '../openingBalances'
 
 // Consultant profile (CLAUDE.md section 10, page 1): one person's month against their calculated target (section 10b),
-// their category and Guardsman counts, and the last 12 months.
+// their category and Guardsman counts, the last 12 months, and their financial year to date (including the
+// official opening balance, when there is one).
 
 const CHART_MONTHS = 12
 
@@ -85,7 +87,15 @@ export default function ConsultantProfile() {
       <BackLink />
 
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div className="text-2xl font-bold text-[var(--text-h)]">{consultant?.name ?? ' '}</div>
+        <div className="text-2xl font-bold text-[var(--text-h)]">
+          {consultant?.name ?? ' '}
+          {consultant?.code && <span className="ml-2 text-base font-semibold text-[var(--text)]/60">{consultant.code}</span>}
+          {consultant && !consultant.active && (
+            <span className="ml-2 text-base font-semibold text-[var(--text)]/60">
+              {consultant.is_others ? '(consultants who have left)' : '(left)'}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <button className={smallButtonClass} onClick={() => setMonth(addMonths(month, -1))} aria-label="Previous month">
             <ChevronLeft size={16} />
@@ -107,6 +117,8 @@ export default function ConsultantProfile() {
       ) : (
         <div className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <TargetPanel sales={stats.salesValue} target={targetFor(month)} />
+
+          <YearToDatePanel consultantId={consultantId} startYear={financialYearOf(month)} />
 
           <StatTiles stats={stats} />
 
@@ -150,6 +162,55 @@ function TargetPanel({ sales, target }: { sales: number; target: number | null }
           </Link>
           .
         </div>
+      )}
+    </section>
+  )
+}
+
+type YearToDate = { opening: Opening | null; logged: number }
+
+// The financial year of the selected month: the official opening balance up to its cut-off date,
+// plus every sale logged in the app after it (all channels; credit goes to the consultant).
+function YearToDatePanel({ consultantId, startYear }: { consultantId: number; startYear: number }) {
+  const key = `${consultantId}-${startYear}`
+  const [data, setData] = useState<{ key: string; value: YearToDate } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let ignore = false
+    const months = financialYearMonths(startYear)
+    Promise.all([listOpeningBalances(startYear), listConsultantOrders(consultantId, monthStart(months[0]), monthEnd(months[11]))])
+      .then(([balances, orders]) => {
+        if (ignore) return
+        const opening = consultantOpening(balances, consultantId)
+        setData({ key, value: { opening, logged: salesStats(afterOpening(orders, opening)).salesValue } })
+        setError(null)
+      })
+      .catch((err) => !ignore && setError(err instanceof Error ? err.message : 'Could not load the year.'))
+    return () => {
+      ignore = true
+    }
+  }, [consultantId, startYear, key])
+
+  const value = data?.value
+  return (
+    <section className={`rounded-xl border border-[var(--border)] p-5 transition-opacity ${data?.key !== key ? 'opacity-60' : ''}`}>
+      <div className="text-xs font-bold uppercase tracking-wider text-[var(--text)]/60">{financialYearLabel(startYear)} to date</div>
+      {error ? (
+        <div className="mt-1 text-red-400">Could not load the year: {error}</div>
+      ) : !value ? (
+        <div className="mt-1 text-[var(--text)]/70">Loading...</div>
+      ) : (
+        <>
+          <div className="mt-1 text-3xl font-bold tabular-nums text-[var(--text-h)]">
+            {formatMoney((value.opening?.amount ?? 0) + value.logged)}
+          </div>
+          <div className="mt-1 text-[var(--text)]/70">
+            {value.opening
+              ? `${formatMoney(value.opening.amount)} written up to ${formatDate(value.opening.asOf)} (official figure), plus ${formatMoney(value.logged)} logged since.`
+              : 'From sales logged in the app.'}
+          </div>
+        </>
       )}
     </section>
   )

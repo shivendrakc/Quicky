@@ -14,17 +14,21 @@ import {
   weeksInMonth,
 } from '../months'
 import { listOrdersBetween } from '../orders/api'
-import { formatMoney, todayIso } from '../orders/format'
+import { formatDate, formatMoney, todayIso } from '../orders/format'
 import type { Order } from '../orders/types'
 import StatTiles from '../StatTiles'
-import { formatPercent, salesStats } from '../stats'
+import { formatPercent, salesStats, type SalesStats } from '../stats'
 import TargetMeter from '../TargetMeter'
 import { smallButtonClass } from '../ui'
 import StoreTargetsDialog from './StoreTargetsDialog'
+import { afterOpening, listOpeningBalances, storeOpening, type OpeningBalance } from '../openingBalances'
 import { listStoreTargets, storeTargetMonth, type StoreTarget } from './storeTargetsApi'
 
 // Store achievement (CLAUDE.md section 10a): every consultant's sales added up for the
 // financial year, against the store target, broken down by month and then by week.
+// Online sales are in every count but not in the sales value measured against the budget.
+// When the year has an official opening balance, the year's sales value is that balance plus store sales
+// logged after its cut-off date; the counts, chart and weeks show logged sales only.
 
 const thClass = 'px-3 py-2 text-xs font-bold uppercase tracking-wider text-[var(--text)]/60 whitespace-nowrap'
 const tdClass = 'px-3 py-2 whitespace-nowrap tabular-nums'
@@ -45,6 +49,13 @@ function targetToDate(months: string[], targetFor: (month: string) => number | n
   return cents / 100
 }
 
+// Online sales value, shown apart because it does not count towards the store budget.
+function OnlineNote({ stats }: { stats: SalesStats }) {
+  const online = stats.salesValue - stats.storeSalesValue
+  if (online === 0) return null
+  return <div className="mt-1 text-sm text-[var(--text)]/70">Plus {formatMoney(online)} online, not counted towards the store budget.</div>
+}
+
 function inRange(order: Order, from: string, to: string): boolean {
   return order.sale_date >= from && order.sale_date <= to
 }
@@ -54,6 +65,7 @@ export default function StoreAchievement() {
   const [selectedMonth, setSelectedMonth] = useState(() => defaultMonth(financialYearOf(currentMonth())))
   const [orders, setOrders] = useState<Order[]>([])
   const [targets, setTargets] = useState<StoreTarget[]>([])
+  const [balances, setBalances] = useState<OpeningBalance[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   // Which financial year the data on screen belongs to; loading until it matches.
   const [loadedYear, setLoadedYear] = useState<number | null>(null)
@@ -65,11 +77,16 @@ export default function StoreAchievement() {
 
   useEffect(() => {
     let ignore = false
-    Promise.all([listOrdersBetween(monthStart(months[0]), monthEnd(months[11])), listStoreTargets(startYear)])
-      .then(([loadedOrders, loadedTargets]) => {
+    Promise.all([
+      listOrdersBetween(monthStart(months[0]), monthEnd(months[11])),
+      listStoreTargets(startYear),
+      listOpeningBalances(startYear),
+    ])
+      .then(([loadedOrders, loadedTargets, loadedBalances]) => {
         if (ignore) return
         setOrders(loadedOrders)
         setTargets(loadedTargets)
+        setBalances(loadedBalances)
         setLoadError(null)
         setLoadedYear(startYear)
       })
@@ -90,6 +107,10 @@ export default function StoreAchievement() {
   }, [targets])
 
   const yearStats = useMemo(() => salesStats(orders), [orders])
+  const opening = useMemo(() => storeOpening(balances), [balances])
+  // What counts towards the year's sales value: the opening balance plus logged sales after it.
+  const countedStats = useMemo(() => salesStats(afterOpening(orders, opening)), [orders, opening])
+  const yearSales = (opening?.amount ?? 0) + countedStats.storeSalesValue
   const hasTargets = targets.length > 0
   const yearTarget = months.reduce((sum, m) => sum + Math.round((targetFor(m) ?? 0) * 100), 0) / 100
   const expected = targetToDate(months, targetFor, todayIso())
@@ -98,7 +119,7 @@ export default function StoreAchievement() {
     () =>
       months.map((month) => ({
         month,
-        sales: salesStats(orders.filter((o) => inRange(o, monthStart(month), monthEnd(month)))).salesValue,
+        sales: salesStats(orders.filter((o) => inRange(o, monthStart(month), monthEnd(month)))).storeSalesValue,
         target: targetFor(month),
       })),
     [months, orders, targetFor],
@@ -121,7 +142,7 @@ export default function StoreAchievement() {
   return (
     <div className="w-full max-w-6xl text-left text-sm">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div className="text-[var(--text)]/80">All consultants combined, by sale date.</div>
+        <div className="text-[var(--text)]/80">All consultants combined, by sale date. Online sales are counted but not towards the store budget.</div>
         <div className="flex items-center gap-2">
           <button className={smallButtonClass} onClick={() => changeYear(startYear - 1)} aria-label="Previous financial year">
             <ChevronLeft size={16} />
@@ -146,29 +167,36 @@ export default function StoreAchievement() {
         <div className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <section className="rounded-xl border border-[var(--border)] p-5">
             <div className="text-xs font-bold uppercase tracking-wider text-[var(--text)]/60">
-              Sales value, {financialYearLabel(startYear)}
+              Store sales value, {financialYearLabel(startYear)}
             </div>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-4xl font-bold tabular-nums text-[var(--text-h)]">{formatMoney(yearStats.salesValue)}</span>
+              <span className="text-4xl font-bold tabular-nums text-[var(--text-h)]">{formatMoney(yearSales)}</span>
               {hasTargets && <span className="text-[var(--text)]/70">of {formatMoney(yearTarget)} yearly target</span>}
             </div>
+            {opening && (
+              <div className="mt-1 text-sm text-[var(--text)]/70">
+                Includes {formatMoney(opening.amount)} written up to {formatDate(opening.asOf)} (official figure), plus{' '}
+                {formatMoney(countedStats.storeSalesValue)} logged since.
+              </div>
+            )}
+            <OnlineNote stats={countedStats} />
 
             {hasTargets && yearTarget > 0 && (
               <div className="mt-4">
-                <TargetMeter sales={yearStats.salesValue} target={yearTarget} label="Progress to yearly target" />
+                <TargetMeter sales={yearSales} target={yearTarget} label="Progress to yearly target" />
               </div>
             )}
 
             {hasTargets && isCurrentYear && (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-[var(--text)]/70">Target to date {formatMoney(expected)}.</span>
-                {yearStats.salesValue >= expected ? (
+                {yearSales >= expected ? (
                   <span className="flex items-center gap-1 font-semibold text-emerald-400">
-                    <CircleCheck size={14} /> Ahead by {formatMoney(yearStats.salesValue - expected)}
+                    <CircleCheck size={14} /> Ahead by {formatMoney(yearSales - expected)}
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 font-semibold text-orange-400">
-                    <CircleAlert size={14} /> Behind by {formatMoney(expected - yearStats.salesValue)}
+                    <CircleAlert size={14} /> Behind by {formatMoney(expected - yearSales)}
                   </span>
                 )}
               </div>
@@ -191,10 +219,13 @@ export default function StoreAchievement() {
               <div className="font-bold text-[var(--text-h)]">{longMonthLabel(selectedMonth)} by week</div>
               <div className="text-xs text-[var(--text)]/60">Pick a month on the chart above. Weeks run Monday to Sunday.</div>
             </div>
-            <div className="mb-4 text-[var(--text)]/80">
-              {formatMoney(monthStats.salesValue)} sold
+            <div className="text-[var(--text)]/80">
+              {formatMoney(monthStats.storeSalesValue)} store sales
               {monthTarget !== null &&
-                ` of ${formatMoney(monthTarget)} target${monthTarget > 0 ? ` (${formatPercent(monthStats.salesValue / monthTarget)})` : ''}`}
+                ` of ${formatMoney(monthTarget)} target${monthTarget > 0 ? ` (${formatPercent(monthStats.storeSalesValue / monthTarget)})` : ''}`}
+            </div>
+            <div className="mb-4">
+              <OnlineNote stats={monthStats} />
             </div>
 
             <div className="overflow-x-auto">
@@ -203,8 +234,9 @@ export default function StoreAchievement() {
                   <tr>
                     <th className={`${thClass} text-left`}>Week</th>
                     <th className={`${thClass} text-right`}>Target</th>
-                    <th className={`${thClass} text-right`}>Sales value</th>
+                    <th className={`${thClass} text-right`}>Store sales</th>
                     <th className={`${thClass} text-right`}>Of target</th>
+                    <th className={`${thClass} text-right`}>Online</th>
                     <th className={`${thClass} text-right`}>Orders</th>
                     <th className={`${thClass} text-right`}>Sofa</th>
                     <th className={`${thClass} text-right`}>Dining Table</th>
@@ -230,8 +262,9 @@ export default function StoreAchievement() {
                         {row.part && <span className="ml-1.5 text-xs font-normal text-[var(--text)]/50">part week</span>}
                       </td>
                       <td className={`${tdClass} text-right`}>{row.target === null ? 'Not set' : formatMoney(row.target)}</td>
-                      <td className={`${tdClass} text-right`}>{formatMoney(row.stats.salesValue)}</td>
-                      <td className={`${tdClass} text-right`}>{row.target ? formatPercent(row.stats.salesValue / row.target) : ''}</td>
+                      <td className={`${tdClass} text-right`}>{formatMoney(row.stats.storeSalesValue)}</td>
+                      <td className={`${tdClass} text-right`}>{row.target ? formatPercent(row.stats.storeSalesValue / row.target) : ''}</td>
+                      <td className={`${tdClass} text-right`}>{formatMoney(row.stats.salesValue - row.stats.storeSalesValue)}</td>
                       <td className={`${tdClass} text-right`}>{row.stats.orders}</td>
                       <td className={`${tdClass} text-right`}>{row.stats.sofa}</td>
                       <td className={`${tdClass} text-right`}>{row.stats.diningTable}</td>

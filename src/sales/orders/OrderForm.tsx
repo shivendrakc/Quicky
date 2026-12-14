@@ -4,7 +4,7 @@ import type { Consultant } from '../consultants/api'
 import ConsultantSelect from '../consultants/ConsultantSelect'
 import { createOrder, updateOrder } from './api'
 import { formatDateTime, parseMoney, todayIso } from './format'
-import { deliveryDateLabel, deliveryTypeLabels, type DeliveryType, type Order, type OrderInput } from './types'
+import { deliveryDateLabel, deliveryTypeLabels, paymentMethodLabels, type DeliveryType, type Order, type OrderInput, type PaymentMethod } from './types'
 import { Modal, Toggle, YesNo, errorClass, inputClass, labelClass } from '../ui'
 
 // Log Sale form (CLAUDE.md section 5). Used for both adding and editing.
@@ -13,6 +13,7 @@ type FormState = {
   sale_date: string
   consultant_id: string
   order_no: string
+  online: boolean
   casegoods: boolean
   dining_table: boolean
   sofa: boolean
@@ -26,6 +27,9 @@ type FormState = {
   delivery_date_checked: boolean
   total_value: string
   deposit: string
+  payment_method: PaymentMethod | ''
+  payment_other: string
+  payment_link: string
   entered_by_id: string
   notes: string
 }
@@ -33,12 +37,14 @@ type FormState = {
 type Errors = Partial<Record<keyof FormState, string>>
 
 const DELIVERY_TYPES = Object.keys(deliveryTypeLabels) as DeliveryType[]
+const PAYMENT_METHODS = Object.keys(paymentMethodLabels) as PaymentMethod[]
 
 function toFormState(order?: Order): FormState {
   return {
     sale_date: order?.sale_date ?? todayIso(),
     consultant_id: order ? String(order.consultant_id) : '',
     order_no: order?.order_no ?? '',
+    online: order?.channel === 'online',
     casegoods: order?.casegoods ?? false,
     dining_table: order?.dining_table ?? false,
     sofa: order?.sofa ?? false,
@@ -53,6 +59,9 @@ function toFormState(order?: Order): FormState {
     delivery_date_checked: order?.delivery_date_checked ?? false,
     total_value: order ? Number(order.total_value).toFixed(2) : '',
     deposit: order ? Number(order.deposit).toFixed(2) : '',
+    payment_method: order?.payment_method ?? '',
+    payment_other: order?.payment_other ?? '',
+    payment_link: order?.payment_link ?? '',
     entered_by_id: order?.entered_by_id ? String(order.entered_by_id) : '',
     notes: order?.notes ?? '',
   }
@@ -71,16 +80,20 @@ function validate(form: FormState): Errors {
   if (!form.total_value.trim()) errors.total_value = 'Enter the total value.'
   else if (Number.isNaN(parseMoney(form.total_value))) errors.total_value = 'Enter an amount like 1250.00.'
   if (form.deposit.trim() && Number.isNaN(parseMoney(form.deposit))) errors.deposit = 'Enter an amount like 250.00.'
+  if (!form.payment_method) errors.payment_method = 'Choose the payment method.'
+  if (form.payment_method === 'payment_link' && !form.payment_link.trim()) errors.payment_link = 'Enter the payment link sent to the customer.'
+  if (form.payment_method === 'other' && !form.payment_other.trim()) errors.payment_other = 'Enter how the customer paid.'
   if (!form.entered_by_id) errors.entered_by_id = 'Choose who is making this entry.'
   return errors
 }
 
-// Only called after validate passes, so delivery type and both names are set.
+// Only called after validate passes, so delivery type, payment method and both names are set.
 function toInput(form: FormState): OrderInput {
   return {
     sale_date: form.sale_date,
     consultant_id: Number(form.consultant_id),
     order_no: form.order_no.trim(),
+    channel: form.online ? 'online' : 'store',
     casegoods: form.casegoods,
     dining_table: form.dining_table,
     sofa: form.sofa,
@@ -92,6 +105,9 @@ function toInput(form: FormState): OrderInput {
     delivery_date_checked: form.delivery_date_checked,
     total_value: parseMoney(form.total_value),
     deposit: form.deposit.trim() ? parseMoney(form.deposit) : 0,
+    payment_method: form.payment_method as PaymentMethod,
+    payment_other: form.payment_method === 'other' ? form.payment_other.trim() : null,
+    payment_link: form.payment_method === 'payment_link' ? form.payment_link.trim() : null,
     entered_by_id: Number(form.entered_by_id),
     notes: form.notes.trim() || null,
   }
@@ -231,6 +247,21 @@ export default function OrderForm({
           </Field>
         </div>
 
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            checked={form.online}
+            onChange={(e) => set('online', e.target.checked)}
+          />
+          <span>
+            <span className="block text-sm font-semibold text-[var(--text-h)]">Online sale</span>
+            <span className="block text-xs text-[var(--text)]/60">
+              Counts for the consultant but not towards the store budget. Leave unticked for a store sale.
+            </span>
+          </span>
+        </label>
+
         <div>
           <span className={labelClass}>Category</span>
           <div className="flex flex-wrap gap-2">
@@ -340,6 +371,48 @@ export default function OrderForm({
               </span>
             )}
           </div>
+        </div>
+
+        <div>
+          <span className={labelClass}>Payment method *</span>
+          <div role="group" aria-label="Payment method" className="flex flex-wrap gap-2">
+            {PAYMENT_METHODS.map((method) => (
+              <Toggle
+                key={method}
+                label={paymentMethodLabels[method]}
+                pressed={form.payment_method === method}
+                onChange={() => set('payment_method', method)}
+              />
+            ))}
+          </div>
+          {errors.payment_method && <span className={`block ${errorClass}`}>{errors.payment_method}</span>}
+          {form.payment_method === 'payment_link' && (
+            <div className="mt-3">
+              <Field label="Payment link *" error={errors.payment_link}>
+                <input
+                  className={inputClass}
+                  value={form.payment_link}
+                  onChange={(e) => set('payment_link', e.target.value)}
+                  placeholder="https://"
+                />
+              </Field>
+              <span className="block mt-1 text-xs text-[var(--text)]/60">
+                This sale is flagged 24 hours after it is logged until someone marks the payment as received.
+              </span>
+            </div>
+          )}
+          {form.payment_method === 'other' && (
+            <div className="mt-3">
+              <Field label="How did the customer pay? *" error={errors.payment_other}>
+                <input
+                  className={inputClass}
+                  value={form.payment_other}
+                  onChange={(e) => set('payment_other', e.target.value)}
+                  placeholder="For example bank transfer or credit note"
+                />
+              </Field>
+            </div>
+          )}
         </div>
 
         <Field label="Entered by *" error={errors.entered_by_id}>

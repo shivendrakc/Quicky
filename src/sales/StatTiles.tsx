@@ -1,8 +1,9 @@
 import { attachRate, formatPercent, type SalesStats } from './stats'
 
-// The six count tiles shared by the consultant profile and store achievement pages.
+// The six tiles shared by the consultant profile and store achievement pages: four order counts,
+// then Guardsman conversion for sofa and dining table (Guardsman orders over orders in that category).
 
-function Tile({ label, value, detail }: { label: string; value: number; detail?: string }) {
+function Tile({ label, value, detail }: { label: string; value: number | string; detail?: string }) {
   return (
     <div className="rounded-xl border border-[var(--border)] p-4">
       <div className="text-xs font-bold uppercase tracking-wider text-[var(--text)]/60">{label}</div>
@@ -12,9 +13,15 @@ function Tile({ label, value, detail }: { label: string; value: number; detail?:
   )
 }
 
-function guardsmanDetail(guardsman: number, categoryOrders: number, category: string): string {
+function ConversionTile({ label, guardsman, categoryOrders, category }: { label: string; guardsman: number; categoryOrders: number; category: string }) {
   const rate = attachRate(guardsman, categoryOrders)
-  return rate === null ? `No ${category} orders` : `${guardsman} of ${categoryOrders} ${category} orders (${formatPercent(rate)})`
+  return (
+    <Tile
+      label={label}
+      value={rate === null ? 'n/a' : formatPercent(rate)}
+      detail={rate === null ? `No ${category} orders` : `${guardsman} Guardsman of ${categoryOrders} ${category} orders`}
+    />
+  )
 }
 
 export default function StatTiles({ stats }: { stats: SalesStats }) {
@@ -24,12 +31,13 @@ export default function StatTiles({ stats }: { stats: SalesStats }) {
       <Tile label="Sofa orders" value={stats.sofa} />
       <Tile label="Dining Table orders" value={stats.diningTable} />
       <Tile label="Casegoods orders" value={stats.casegoods} />
-      <Tile
-        label="Guardsman Dining"
-        value={stats.guardsmanDining}
-        detail={guardsmanDetail(stats.guardsmanDining, stats.diningTable, 'dining table')}
+      <ConversionTile label="Sofa Guardsman conversion" guardsman={stats.guardsmanSofa} categoryOrders={stats.sofa} category="sofa" />
+      <ConversionTile
+        label="Dining Guardsman conversion"
+        guardsman={stats.guardsmanDining}
+        categoryOrders={stats.diningTable}
+        category="dining table"
       />
-      <Tile label="Guardsman Sofa" value={stats.guardsmanSofa} detail={guardsmanDetail(stats.guardsmanSofa, stats.sofa, 'sofa')} />
     </div>
   )
 }
